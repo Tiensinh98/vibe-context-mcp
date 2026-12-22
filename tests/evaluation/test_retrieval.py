@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 from qdrant_client import AsyncQdrantClient
 
 from app.core.config import Settings
@@ -40,7 +41,8 @@ def matches(hit: SearchHit, expected: list[str]) -> bool:
 async def test_right_section_is_in_the_top_five(
     memory: MemoryService, uow_factory: UnitOfWorkFactory, qdrant_url: str
 ) -> None:
-    embedder = await FastEmbedEmbedder.load(Settings(DATABASE_URL="unused"))
+    embedder = FastEmbedEmbedder(Settings(DATABASE_URL=SecretStr("unused")))
+    await embedder.load()
     client = AsyncQdrantClient(url=qdrant_url)
     index = QdrantSearchIndex(
         client,

@@ -193,10 +193,14 @@ async def test_outage_keeps_the_job_and_indexes_later(
     embedder: FakeEmbedder,
     uow_factory: UnitOfWorkFactory,
 ) -> None:
+    class ReadyIndex(QdrantSearchIndex):
+        """Fails after it was prepared, as in an outage while the server runs."""
+
+        async def ensure_ready(self) -> None:
+            pass
+
     client = AsyncQdrantClient(url="http://127.0.0.1:1", check_compatibility=False)
-    broken = QdrantSearchIndex(
-        client, collection_prefix="x", model_name="fake", dimension=DIMENSION
-    )
+    broken = ReadyIndex(client, collection_prefix="x", model_name="fake", dimension=DIMENSION)
     await memory.replace_document(on("dev"), CONTEXT, "## Focus\n\nalpha", author="minh")
 
     assert await IndexingService(uow_factory, embedder, broken).run_next() is True
@@ -213,6 +217,23 @@ async def test_outage_keeps_the_job_and_indexes_later(
     await make_all_jobs_due(uow_factory)
     await drain(indexing)
     assert await find(search, "alpha") == [("dev", "alpha")]
+
+
+async def test_no_job_is_taken_while_the_index_cannot_be_prepared(
+    memory: MemoryService, embedder: FakeEmbedder, uow_factory: UnitOfWorkFactory
+) -> None:
+    client = AsyncQdrantClient(url="http://127.0.0.1:1", check_compatibility=False)
+    broken = QdrantSearchIndex(
+        client, collection_prefix="x", model_name="fake", dimension=DIMENSION
+    )
+    await memory.replace_document(on("dev"), CONTEXT, "## Focus\n\nalpha", author="minh")
+
+    with pytest.raises(SearchUnavailableError):
+        await IndexingService(uow_factory, embedder, broken).run_next()
+    await client.close()
+
+    async with uow_factory() as uow:
+        assert (await uow.session.scalars(select(IndexJob.attempts))).one() == 0
 
 
 async def test_change_during_indexing_is_indexed_afterwards(

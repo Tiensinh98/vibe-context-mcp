@@ -10,9 +10,14 @@ DIMENSION = 128
 class FakeEmbedder:
     """Bag-of-words vectors: texts that share words are similar. Records what was embedded."""
 
-    def __init__(self, model_name: str = "fake") -> None:
-        self.model_name = model_name
+    model_name = "fake"
+    dimension = DIMENSION
+
+    def __init__(self) -> None:
         self.embedded: list[str] = []
+
+    async def load(self) -> None:
+        pass
 
     async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         self.embedded += texts

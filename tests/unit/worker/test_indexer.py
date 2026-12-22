@@ -23,6 +23,7 @@ async def test_loop_survives_errors_and_stops() -> None:
 
     service.run_next.side_effect = run_next
 
-    await asyncio.wait_for(run_indexer(service, stop, poll_seconds=0.01), timeout=2)
+    async with asyncio.timeout(2):
+        await run_indexer(service, stop, poll_seconds=0.01, failure_pause_seconds=0.01)
 
     assert outcomes == []
