@@ -30,7 +30,7 @@ Postgres is the source of truth. `MemoryService` (`app/services/memory.py`) read
 - If someone else wrote in between, the write fails with `RevisionConflictError` and changes nothing.
 - Writing identical content creates no revision, but updates the commit the document was confirmed at.
 - Each revision keeps a snapshot and can be restored as a new revision.
-- Each change queues one index job per document, for search in Phase 2.
+- Each change queues one index job per document, for [search](search.md).
 
 ## Merging
 

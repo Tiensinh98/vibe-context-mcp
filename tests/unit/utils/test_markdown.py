@@ -2,7 +2,14 @@ import pytest
 
 from app.core.constants import HEADING_MAX_LENGTH
 from app.core.errors import InvalidInputError
-from app.utils.markdown import INTRO_KEY, join_sections, put_section, split_sections
+from app.utils.markdown import (
+    INTRO_KEY,
+    Chunk,
+    join_sections,
+    put_section,
+    split_chunks,
+    split_sections,
+)
 
 
 def test_split_and_join_keep_the_document() -> None:
@@ -83,3 +90,38 @@ def test_put_section_edits_a_repeated_heading(content: str) -> None:
 def test_put_section_rejects_ambiguous_edits(key: str, content: str) -> None:
     with pytest.raises(InvalidInputError):
         put_section({INTRO_KEY: "# T", "A": "## A", "B": "## B"}, key, content)
+
+
+def test_chunks_follow_inner_headings() -> None:
+    section = "## A\n\nintro\n\n### B\n\none\n\ntwo\n\n#### C ##\n\nthree"
+
+    assert split_chunks(section, 100) == [
+        Chunk(None, "intro"),
+        Chunk("B", "one\ntwo"),
+        Chunk("C", "three"),
+    ]
+
+
+def test_long_text_is_cut_between_items_and_nothing_is_lost() -> None:
+    words = [f"word{i}" for i in range(400)]
+    section = "## A\n\n- " + " ".join(words[:50]) + "\n- " + " ".join(words[50:])
+
+    chunks = split_chunks(section, 300)
+
+    assert all(len(chunk.text) <= 300 for chunk in chunks)
+    assert " ".join(chunk.text for chunk in chunks).replace("- ", "").split() == words
+
+
+def test_text_without_spaces_is_still_cut() -> None:
+    assert [len(chunk.text) for chunk in split_chunks("x" * 250, 100)] == [100, 100, 50]
+
+
+def test_code_fence_content_is_not_read_as_a_heading() -> None:
+    chunks = split_chunks("## A\n\n```\n# comment\n\n### no\n```", 100)
+
+    assert chunks == [Chunk(None, "```\n# comment\n\n### no\n```")]
+
+
+@pytest.mark.parametrize("section", ["", "## Only a heading"])
+def test_section_without_text_has_no_chunks(section: str) -> None:
+    assert split_chunks(section, 100) == []
