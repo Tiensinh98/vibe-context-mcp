@@ -1,0 +1,89 @@
+[project]
+name = "vibe-context-mcp"
+version = "0.1.0"
+description = "Shared, branch-aware project memory served over MCP"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20,<2",
+    "asyncpg>=0.32,<1",
+    "pydantic>=2.12,<3",
+    "pydantic-settings>=2.16,<3",
+    "sqlalchemy[asyncio]>=2.1,<2.2",
+]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2",
+    "mypy>=2.5,<3",
+    "pytest>=8",
+    "pytest-asyncio>=1.5,<2",
+    "pytest-cov>=6",
+    "ruff>=0.17,<0.18",
+    "testcontainers[postgres]>=4.15,<5",
+]
+
+[tool.uv]
+package = false # an application, run from the repo root
+
+[tool.ruff]
+line-length = 100
+extend-exclude = [".project", ".claude", ".cursor"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "C4", "ANN", "ASYNC", "BLE", "T20", "SIM", "RUF", "PTH", "D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"migrations/**" = ["D"]
+"tests/**" = ["D"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+files = ["app", "tests", "migrations/env.py"]
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+# Each layer imports only the layers below it. Parentheses mark layers that do not exist yet.
+[[tool.importlinter.contracts]]
+name = "Layered architecture"
+type = "layers"
+layers = [
+    "(app.api) | (app.worker)",
+    "(app.integrations)",
+    "app.services",
+    "app.db",
+    "app.schemas",
+    "app.models",
+    "app.utils",
+    "app.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "HTTP and MCP stay in the api layer"
+type = "forbidden"
+source_modules = ["app.services", "app.db", "app.schemas", "app.models", "app.utils", "app.core"]
+forbidden_modules = ["fastapi", "starlette", "mcp"]
+allow_indirect_imports = true
