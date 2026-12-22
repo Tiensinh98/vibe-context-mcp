@@ -15,6 +15,7 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.db.repositories.api_keys import ApiKeyRepository
 from app.db.repositories.documents import (
     DocumentRepository,
     RevisionRepository,
@@ -31,6 +32,7 @@ class UnitOfWork:
     documents: DocumentRepository
     revisions: RevisionRepository
     index_jobs: IndexJobRepository
+    api_keys: ApiKeyRepository
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession]) -> None:
         """Create an unstarted unit of work.
@@ -50,6 +52,7 @@ class UnitOfWork:
         self.documents = DocumentRepository(session)
         self.revisions = RevisionRepository(session)
         self.index_jobs = IndexJobRepository(session)
+        self.api_keys = ApiKeyRepository(session)
 
         return self
 

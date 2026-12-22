@@ -39,6 +39,8 @@ class WriteResult(ResponseSchema):
     doc_type: DocType
     revision: int
     changed: bool
+    added_sections: list[str]
+    removed_sections: list[str]
 
 
 class SectionRead(ResponseSchema):
@@ -53,13 +55,17 @@ class SectionRead(ResponseSchema):
 
 
 class DocumentRead(ResponseSchema):
-    """A document as seen from a branch. Send `revision` back when writing."""
+    """A document as seen from a branch. Send `revision` back when writing.
+
+    `commit` is where the nearest stored version was last confirmed, on this branch or a parent.
+    """
 
     project_id: str
     branch: str
     branch_known: bool
     doc_type: DocType
     revision: int
+    commit: str | None
     sections: list[SectionRead]
 
     @property

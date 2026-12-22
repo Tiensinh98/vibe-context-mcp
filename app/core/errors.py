@@ -45,6 +45,18 @@ class ConflictError(AppError):
     code = "conflict"
 
 
+class AuthenticationError(AppError):
+    """The API key is missing, unknown, expired or revoked."""
+
+    code = "unauthenticated"
+
+
+class PermissionDeniedError(AppError):
+    """The API key is valid but does not allow this."""
+
+    code = "permission_denied"
+
+
 class SearchUnavailableError(AppError):
     """The search index cannot be reached. Reading documents still works."""
 

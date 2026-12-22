@@ -2,7 +2,6 @@
 
 import asyncio
 from collections.abc import Sequence
-from typing import Self
 
 from fastembed import TextEmbedding
 
@@ -17,33 +16,30 @@ _QUERY_PREFIXES = {
 class FastEmbedEmbedder:
     """Implements the `TextEmbedder` port. No text leaves the process."""
 
-    def __init__(self, model: TextEmbedding, model_name: str) -> None:
-        """Wrap a loaded model. Use `load` to create one from the settings."""
-        self._model = model
-        self._model_name = model_name
-        self._query_prefix = _QUERY_PREFIXES.get(model_name, "")
+    def __init__(self, settings: Settings) -> None:
+        """Prepare the adapter without any I/O. Call `load` before embedding."""
+        self._settings = settings
+        self._model: TextEmbedding | None = None
+        self._query_prefix = _QUERY_PREFIXES.get(settings.EMBEDDING_MODEL, "")
 
-    @classmethod
-    async def load(cls, settings: Settings) -> Self:
+    async def load(self) -> None:
         """Load the model, downloading it on first use."""
-        model = await asyncio.to_thread(
+        self._model = await asyncio.to_thread(
             TextEmbedding,
-            settings.EMBEDDING_MODEL,
-            cache_dir=settings.EMBEDDING_CACHE_DIR,
-            threads=settings.EMBEDDING_THREADS,
+            self._settings.EMBEDDING_MODEL,
+            cache_dir=self._settings.EMBEDDING_CACHE_DIR,
+            threads=self._settings.EMBEDDING_THREADS,
         )
-
-        return cls(model, settings.EMBEDDING_MODEL)
 
     @property
     def model_name(self) -> str:
         """Name of the model."""
-        return self._model_name
+        return self._settings.EMBEDDING_MODEL
 
     @property
     def dimension(self) -> int:
         """Length of the vectors."""
-        return self._model.embedding_size
+        return TextEmbedding.get_embedding_size(self._settings.EMBEDDING_MODEL)
 
     async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         """Embed texts that will be stored."""
@@ -54,4 +50,7 @@ class FastEmbedEmbedder:
         return (await asyncio.to_thread(self._embed, [self._query_prefix + text]))[0]
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
+        if self._model is None:
+            raise RuntimeError("Call load() before embedding")
+
         return [vector.tolist() for vector in self._model.embed(texts)]

@@ -42,13 +42,21 @@ class IndexingService:
         self._uow_factory = uow_factory
         self._embedder = embedder
         self._index = index
+        self._index_ready = False
 
     async def run_next(self) -> bool:
         """Index the next due document. A failure is logged and retried later.
 
         Returns:
             Whether there was a job.
+
+        Raises:
+            SearchUnavailableError: If the index cannot be prepared. No job is taken then.
         """
+        if not self._index_ready:
+            await self._index.ensure_ready()
+            self._index_ready = True
+
         async with self._uow_factory() as uow:
             job = await uow.index_jobs.claim_next(timedelta(seconds=INDEX_LEASE_SECONDS))
             await uow.commit()

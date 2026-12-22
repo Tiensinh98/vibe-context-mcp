@@ -49,22 +49,16 @@ class MemoryService:
 
         An unknown branch sees the default branch's content, with `branch_known=False`.
         """
+        return (await self.read_documents(target, [doc_type]))[0]
+
+    async def read_documents(
+        self, target: MemoryTarget, doc_types: Sequence[DocType]
+    ) -> list[DocumentRead]:
+        """Return several documents as seen from a branch, in the requested order."""
         async with self._uow_factory() as uow:
             tree = await load_branch_tree(uow, target.project_id)
-            branch = tree.find(target.branch)
-            chain = tree.lookup_chain(branch, doc_type.scope)
-            documents = await uow.documents.load_for_branches([item.id for item in chain], doc_type)
-            owner = tree.default if doc_type.scope.is_shared else branch
-            own = documents.get(owner.id) if owner else None
 
-            return DocumentRead(
-                project_id=target.project_id,
-                branch=target.branch,
-                branch_known=branch is not None,
-                doc_type=doc_type,
-                revision=own.row.revision if own else 0,
-                sections=list(_visible_sections(chain, documents, doc_type.scope).values()),
-            )
+            return [await _read(uow, tree, target, doc_type) for doc_type in doc_types]
 
     async def compare_branches(
         self, project_id: str, *, source: str, target: str
@@ -187,7 +181,8 @@ class MemoryService:
             scope = doc_type.scope
             chain = tree.lookup_chain(owner, scope)
             documents = await uow.documents.load_for_branches([item.id for item in chain], doc_type)
-            wanted = edit(_texts(_visible_sections(chain, documents, scope)))
+            current = _texts(_visible_sections(chain, documents, scope))
+            wanted = edit(current)
             layer: Mapping[str, str | None] = wanted
 
             if scope is Scope.OVERLAY and owner is not tree.default:
@@ -199,7 +194,35 @@ class MemoryService:
             )
             await uow.commit()
 
-            return _write_result(target, owner, document, changed=changed)
+            return _write_result(
+                target,
+                owner,
+                document,
+                changed=changed,
+                added=[key for key in wanted if key not in current],
+                removed=[key for key in current if key not in wanted],
+            )
+
+
+async def _read(
+    uow: UnitOfWork, tree: BranchTree, target: MemoryTarget, doc_type: DocType
+) -> DocumentRead:
+    branch = tree.find(target.branch)
+    chain = tree.lookup_chain(branch, doc_type.scope)
+    documents = await uow.documents.load_for_branches([item.id for item in chain], doc_type)
+    owner = tree.default if doc_type.scope.is_shared else branch
+    own = documents.get(owner.id) if owner else None
+    nearest = next((documents[item.id] for item in chain if item.id in documents), None)
+
+    return DocumentRead(
+        project_id=target.project_id,
+        branch=target.branch,
+        branch_known=branch is not None,
+        doc_type=doc_type,
+        revision=own.row.revision if own else 0,
+        commit=nearest.row.commit if nearest else None,
+        sections=list(_visible_sections(chain, documents, doc_type.scope).values()),
+    )
 
 
 async def _open_for_write(
@@ -329,7 +352,13 @@ def _texts(sections: Mapping[str, SectionRead]) -> dict[str, str]:
 
 
 def _write_result(
-    target: WriteTarget, owner: Branch, document: Document, *, changed: bool
+    target: WriteTarget,
+    owner: Branch,
+    document: Document,
+    *,
+    changed: bool,
+    added: Sequence[str] = (),
+    removed: Sequence[str] = (),
 ) -> WriteResult:
     return WriteResult(
         project_id=target.project_id,
@@ -338,4 +367,6 @@ def _write_result(
         doc_type=DocType(document.doc_type),
         revision=document.revision,
         changed=changed,
+        added_sections=list(added),
+        removed_sections=list(removed),
     )

@@ -24,6 +24,16 @@ class Settings(BaseSettings):
     EMBEDDING_THREADS: int | None = None
 
     INDEX_POLL_SECONDS: float = 2.0
+    INDEX_IN_SERVER: bool = True
+
+    MCP_ALLOWED_HOSTS: str = "localhost,127.0.0.1"
+
+    @property
+    def allowed_hosts(self) -> list[str]:
+        """Host names this server answers to, each with and without a port."""
+        names = [name.strip() for name in self.MCP_ALLOWED_HOSTS.split(",") if name.strip()]
+
+        return [entry for name in names for entry in (name, f"{name}:*")]
 
 
 @lru_cache

@@ -15,6 +15,15 @@ class TextEmbedder(Protocol):
         """Name of the model. Vectors of different models cannot be compared."""
         ...
 
+    @property
+    def dimension(self) -> int:
+        """Length of the vectors."""
+        ...
+
+    async def load(self) -> None:
+        """Prepare the model. Call it once before embedding anything."""
+        ...
+
     async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         """Embed texts that will be stored."""
         ...
@@ -29,6 +38,10 @@ class SearchIndex(Protocol):
 
     Every method raises `SearchUnavailableError` when the index cannot be reached.
     """
+
+    async def ensure_ready(self) -> None:
+        """Create the storage if it is missing. Safe to call again."""
+        ...
 
     async def get_fingerprints(self, document_id: uuid.UUID) -> dict[uuid.UUID, str]:
         """Return the fingerprint of each stored chunk of a document."""

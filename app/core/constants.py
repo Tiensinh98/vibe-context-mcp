@@ -29,3 +29,24 @@ INDEX_TIMEOUT_SECONDS = 540
 INDEX_RETRY_BASE_SECONDS = 5
 INDEX_RETRY_MAX_SECONDS = 300
 INDEX_ERROR_MAX_CHARS = 500
+INDEX_FAILURE_PAUSE_SECONDS = 30
+"""Pause of the indexing loop while Postgres or Qdrant cannot be reached."""
+
+INDEX_SHUTDOWN_SECONDS = 20
+"""Time the server gives the indexer to finish. Azure Container Apps stops a replica after 30 s."""
+
+KEY_DEFAULT_EXPIRY_DAYS = 90
+KEY_MAX_EXPIRY_DAYS = 365
+KEY_EXPIRY_WARNING_DAYS = 7
+KEY_LAST_USED_SECONDS = 300
+"""`last_used_at` is updated at most this often, so that reads do not write on every request."""
+
+CONTEXT_MAX_CHARS = 20_000
+"""Size limit of the documents in `get_context`, about 5,000 tokens."""
+
+PAGE_MAX_CHARS = 32_000
+"""Size limit of one page of a tool response, about 8,000 tokens."""
+
+CONTENT_MAX_CHARS = 1_000_000
+SECTION_LIST_MAX = 20
+SECTION_TITLE_MAX_CHARS = 90
