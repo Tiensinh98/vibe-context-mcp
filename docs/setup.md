@@ -1,19 +1,16 @@
-# Setup
+# Setup reference
 
-## Run the server locally
+For the first setup, follow the [quick start](../README.md#quick-start). This page has the details.
 
-```bash
-docker compose up -d --wait     # Postgres and Qdrant; ports: POSTGRES_PORT, QDRANT_PORT
-cp .env.example .env
-uv run alembic upgrade head
-uv run uvicorn --factory app.api.main:create_app --port 8000
-```
+## Server
 
-The first start downloads the embedding model. The server also indexes changed documents in the background. To do
-that in a separate process, set `INDEX_IN_SERVER=false` and run `uv run python -m app.worker`.
-
-Health checks: `/health/live` (process) and `/health/ready` (Postgres). Set `MCP_ALLOWED_HOSTS` to the public host
-name when deploying; requests with any other `Host` header get 421.
+- Settings are read from `.env` or the environment; `.env.example` lists them all.
+- If the database ports are taken, set `POSTGRES_PORT` or `QDRANT_PORT` for `docker compose`, and change
+  `DATABASE_URL` or `QDRANT_URL` to match.
+- The server also indexes changed documents in the background. To do that in a separate process, set
+  `INDEX_IN_SERVER=false` and run `uv run python -m app.worker`.
+- Health checks: `/health/live` (process) and `/health/ready` (Postgres).
+- Set `MCP_ALLOWED_HOSTS` to the public host name when deploying. MCP requests with any other `Host` header get 421.
 
 ## Projects and API keys
 
@@ -28,35 +25,6 @@ uv run python -m app.cli reindex                # after changing EMBEDDING_MODEL
 
 One key per person: the owner becomes the author of every change. A key is shown only once and expires after 90 days
 unless `--expires-days` says otherwise (at most 365).
-
-## Connect Claude Code
-
-Put the key in an environment variable, for example in your shell profile, never in a file that is committed:
-
-```bash
-export VIBE_CONTEXT_API_KEY=vck_...
-```
-
-`.mcp.json` of the project:
-
-```json
-{
-  "mcpServers": {
-    "vibe-context": {
-      "type": "http",
-      "url": "http://localhost:8000/mcp",
-      "headers": { "X-API-Key": "${VIBE_CONTEXT_API_KEY}" }
-    }
-  }
-}
-```
-
-`CLAUDE.md` of the project:
-
-```text
-Project memory is in the vibe-context MCP server, project_id `mgl-be`. Call get_context at the start of a session.
-Run `git branch --show-current` right before every call to it.
-```
 
 ## Import and export
 
@@ -95,7 +63,9 @@ uv run python -m app.transfer export --server http://localhost:8000 --project mg
 
 | Symptom | Cause |
 | --- | --- |
-| Claude Code fails to connect with `Dynamic Client Registration rejected (HTTP 404)` or another authentication error | The key is missing, expired or revoked. The server has no OAuth login; check `key list` |
+| Claude Code fails to connect with `Dynamic Client Registration rejected (HTTP 404)` or another authentication error | The key is missing, expired or revoked. The server has no OAuth login; check `key list`, and that `echo ${VIBE_CONTEXT_API_KEY:0:8}` prints `vck_...` in the terminal that started Claude Code |
+| Claude Code cannot connect at all | The server is not running, or it uses another port than `.mcp.json` |
+| Search misses something that was just written | It is still being indexed; the server log shows when it is done |
 | `permission_denied` | Wrong `project_id`, or the key has no (write) access to the project |
 | `revision_conflict` | Someone changed the document. Read it again, merge, then write |
 | `search_unavailable` | Qdrant cannot be reached. Reading and writing still work |

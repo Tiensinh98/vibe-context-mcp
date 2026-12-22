@@ -1,0 +1,55 @@
+# Postgres and Qdrant for the VM. The server itself runs on Azure Container Apps.
+# Needs a `.env` file next to this one, see docs/deployment.md:
+#   BIND_ADDRESS, POSTGRES_PASSWORD, QDRANT_API_KEY
+#
+#   docker compose -f docker-compose.prod.yaml up -d --wait
+name: vibe-context
+
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  # The source of truth. Losing this volume loses the memory, so back it up.
+  postgres:
+    <<: *defaults
+    image: postgres:18
+    environment:
+      POSTGRES_USER: vibe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: vibe_context
+    # Only on the private address: Docker opens published ports past ufw and firewalld.
+    ports: ["${BIND_ADDRESS:?set it to the private IP of the VM}:${POSTGRES_PORT:-5432}:5432"]
+    volumes: ["postgres:/var/lib/postgresql"]
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vibe", "-d", "vibe_context"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  # Only an index: it can be rebuilt from Postgres with `python -m app.cli reindex`.
+  qdrant:
+    <<: *defaults
+    image: qdrant/qdrant:v1.20.4
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set it in .env}
+      QDRANT__TELEMETRY_DISABLED: "true"
+    ports: ["${BIND_ADDRESS:?set it to the private IP of the VM}:${QDRANT_PORT:-6333}:6333"]
+    volumes: ["qdrant:/qdrant/storage"]
+    stop_grace_period: 1m
+    healthcheck:
+      # The image has no curl.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/6333"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+volumes:
+  postgres:
+  qdrant:
