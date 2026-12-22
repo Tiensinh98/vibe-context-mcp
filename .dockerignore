@@ -1,0 +1,8 @@
+# Allowlist: secrets, project memory and tests can never end up in the image by accident.
+*
+!app
+!migrations
+!alembic.ini
+!pyproject.toml
+!uv.lock
+**/__pycache__

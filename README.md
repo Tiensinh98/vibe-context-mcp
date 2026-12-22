@@ -23,6 +23,8 @@ DATABASE_URL=postgresql+asyncpg://... uv run alembic upgrade head
 
 Run the server, create API keys, connect Claude Code and import existing memory: [docs/setup.md](docs/setup.md).
 
+Build and run the container image: [docs/deployment.md](docs/deployment.md).
+
 ## Layout
 
 Each layer imports only the layers to its right; `make gates` enforces this.
