@@ -58,6 +58,29 @@ Project memory is in the vibe-context MCP server, project_id `mgl-be`. Call get_
 Run `git branch --show-current` right before every call to it.
 ```
 
+## Import and export
+
+`app.transfer` runs where the git clone is and talks to the server over HTTP with your API key
+(`VIBE_CONTEXT_API_KEY`). It only reads the clone: no checkout, no fetch.
+
+```bash
+# Dry run: what would be imported, what needs a decision, which other branches have own changes
+uv run python -m app.transfer import --repo ../MGL-BE --project mgl-be --default-branch dev --report import.md
+# Really import, together with one active branch
+uv run python -m app.transfer import --repo ../MGL-BE --project mgl-be --default-branch dev \
+  --branch feature/x --server http://localhost:8000 --write
+# Write what a branch sees as Markdown files
+uv run python -m app.transfer export --server http://localhost:8000 --project mgl-be --branch dev --folder out
+```
+
+- Run `git fetch` first. Branches of the remote (`--remote`, default `origin`) are preferred over local ones.
+- From a branch, only what it changed since it split from the default branch is imported. Merged branches have nothing
+  to import. If no common commit exists, everything that differs counts as changed.
+- Changes to shared documents (lessons, brief, archives) are listed in the report and never imported from a branch.
+- A version that already exists on the server is kept unless you pass `--overwrite`. Importing twice changes nothing.
+- The importer becomes the author; the commit of the branch is stored with each document.
+- The report marks content that looks like a secret. Reports contain project memory, so do not share them.
+
 ## Tools
 
 | Tool | Purpose |

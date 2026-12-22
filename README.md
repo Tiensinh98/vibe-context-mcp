@@ -2,7 +2,7 @@
 
 Shared project memory for coding agents, stored per git branch and served over MCP.
 
-**Status:** the server works locally (Phases 1 to 3). Import, export and deployment are not built yet. Plan: `.project/plans/vibe-context-mcp.md`.
+**Status:** the server, import and export work locally (Phases 1 to 4). It is not deployed yet. Plan: `.project/plans/vibe-context-mcp.md`.
 
 ## Development
 
@@ -21,13 +21,13 @@ Apply migrations to a database (settings are listed in `.env.example`):
 DATABASE_URL=postgresql+asyncpg://... uv run alembic upgrade head
 ```
 
-Run the server, create API keys and connect Claude Code: [docs/setup.md](docs/setup.md).
+Run the server, create API keys, connect Claude Code and import existing memory: [docs/setup.md](docs/setup.md).
 
 ## Layout
 
 Each layer imports only the layers to its right; `make gates` enforces this.
 
-`api | cli` → `worker` → `container` → `integrations` → `services` → `db` → `schemas` → `models` → `utils` → `core`
+`api | cli | transfer` → `worker` → `container` → `integrations` → `services` → `db` → `schemas` → `models` → `utils` → `core`
 
 `app/container.py` wires everything together. `integrations` implements the ports in `app/services/ports.py`. Services use repositories through a
 unit of work (`app/db/uow.py`), raise errors from `app/core/errors.py`, and know nothing about HTTP or MCP.

@@ -17,17 +17,12 @@ from app.schemas.search import SearchHit, SearchRequest
 from app.services.indexing import IndexingService
 from app.services.memory import MemoryService
 from app.services.search import SearchService
+from app.transfer.files import FILE_BY_DOC_TYPE
 from tests.conftest import ROOT
 from tests.integration.helpers import on
 
 QUESTIONS = ROOT / ".project" / "evaluation" / "questions.json"
 SAMPLE = ROOT / ".project" / "memory-bank"
-FILES = {
-    DocType.LESSONS: "lessons-learned/index.md",
-    DocType.LESSONS_META: "lessons-learned/meta-index.md",
-    DocType.LESSONS_DETAILED: "lessons-learned/detailed.md",
-    DocType.LESSONS_PENDING: "lessons-learned/pending.md",
-}
 TARGET = 0.9
 
 
@@ -53,7 +48,7 @@ async def test_right_section_is_in_the_top_five(
     await index.ensure_ready()
 
     for doc_type in DocType:
-        path: Path = SAMPLE / FILES.get(doc_type, f"{doc_type}.md")
+        path: Path = SAMPLE / FILE_BY_DOC_TYPE[doc_type]
         markdown = path.read_text(encoding="utf-8")  # noqa: ASYNC240 - a small local file
         await memory.replace_document(on("dev"), doc_type, markdown, author="eval")
 
