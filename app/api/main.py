@@ -9,6 +9,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.auth import ApiKeyMiddleware
+from app.api.documents import router as documents_router
+from app.api.errors import register_error_handlers
 from app.api.health import router as health_router
 from app.api.mcp_server import MCP_PATH, build_mcp_app, build_mcp_server
 from app.container import Container, build_container
@@ -47,7 +49,9 @@ def create_app(settings: Settings | None = None, *, container: Container | None 
         title="vibe-context", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
     )
     app.state.container = container
+    register_error_handlers(app)
     app.include_router(health_router)
+    app.include_router(documents_router)
     app.mount("/", ApiKeyMiddleware(mcp_app, container.api_keys, MCP_PATH))
 
     return app

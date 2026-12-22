@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from app.core.constants import COMMIT_MAX_LENGTH
+from app.core.constants import COMMIT_MAX_LENGTH, CONTENT_MAX_CHARS
 from app.models.enums import DocType
 from app.schemas.base import RequestSchema, ResponseSchema
 from app.schemas.projects import BranchName, ProjectId
@@ -28,6 +28,12 @@ class WriteTarget(MemoryTarget):
     commit: CommitSha | None = None
     create_branch: bool = False
     parent: BranchName | None = None
+
+
+class DocumentWrite(WriteTarget):
+    """A whole document to store."""
+
+    content: str = Field(min_length=1, max_length=CONTENT_MAX_CHARS)
 
 
 class WriteResult(ResponseSchema):
