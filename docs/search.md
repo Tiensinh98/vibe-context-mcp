@@ -22,13 +22,14 @@ embedded together with its heading path. Two searches are combined with reciproc
 
 ## Indexing
 
-Each write queues one job per document in Postgres, in the same transaction. `python -m app.worker` processes them:
+Each write queues one job per document in Postgres, in the same transaction. A loop inside the server
+processes them (or `python -m app.worker`, see [setup](setup.md)):
 
 - Only new or changed chunks are embedded again.
 - A worker owns a job for 10 minutes. If it dies, the job is retried after that time.
 - When indexing fails, the job is retried after 10 seconds, then with growing pauses of up to 5 minutes, without a
   limit. The error is kept in `index_jobs.last_error`. New writes to that document wait for the next retry.
-- Each embedding model has its own collection. After changing `EMBEDDING_MODEL`, call
-  `IndexingService.reindex_all()`; a command for this comes with the admin CLI in Phase 3.
-- The worker creates the collection at startup and exits if Qdrant is unreachable then, so run it with a restart
-  policy.
+- Each embedding model has its own collection. After changing `EMBEDDING_MODEL`, run
+  `python -m app.cli reindex`.
+- If Qdrant is unreachable when the server starts, reading and writing work, and indexing starts once it is back.
+- On shutdown the current document gets 20 seconds to finish. Otherwise it is indexed again when its lease ends.

@@ -1,0 +1,78 @@
+# Setup
+
+## Run the server locally
+
+```bash
+docker compose up -d --wait     # Postgres and Qdrant; ports: POSTGRES_PORT, QDRANT_PORT
+cp .env.example .env
+uv run alembic upgrade head
+uv run uvicorn --factory app.api.main:create_app --port 8000
+```
+
+The first start downloads the embedding model. The server also indexes changed documents in the background. To do
+that in a separate process, set `INDEX_IN_SERVER=false` and run `uv run python -m app.worker`.
+
+Health checks: `/health/live` (process) and `/health/ready` (Postgres). Set `MCP_ALLOWED_HOSTS` to the public host
+name when deploying; requests with any other `Host` header get 421.
+
+## Projects and API keys
+
+```bash
+uv run python -m app.cli project add mgl-be --default-branch dev
+uv run python -m app.cli key create --owner lan --projects mgl-be:rw,other:r --expires-days 90
+uv run python -m app.cli key list
+uv run python -m app.cli key rotate <prefix>    # new key, same owner and projects
+uv run python -m app.cli key revoke <prefix>    # blocks the key immediately
+uv run python -m app.cli reindex                # after changing EMBEDDING_MODEL
+```
+
+One key per person: the owner becomes the author of every change. A key is shown only once and expires after 90 days
+unless `--expires-days` says otherwise (at most 365).
+
+## Connect Claude Code
+
+Put the key in an environment variable, for example in your shell profile, never in a file that is committed:
+
+```bash
+export VIBE_CONTEXT_API_KEY=vck_...
+```
+
+`.mcp.json` of the project:
+
+```json
+{
+  "mcpServers": {
+    "vibe-context": {
+      "type": "http",
+      "url": "http://localhost:8000/mcp",
+      "headers": { "X-API-Key": "${VIBE_CONTEXT_API_KEY}" }
+    }
+  }
+}
+```
+
+`CLAUDE.md` of the project:
+
+```text
+Project memory is in the vibe-context MCP server, project_id `mgl-be`. Call get_context at the start of a session.
+Run `git branch --show-current` right before every call to it.
+```
+
+## Tools
+
+| Tool | Purpose |
+| --- | --- |
+| `get_context` | Session start: active context and progress, plus a list of all other sections |
+| `search_memory` | Find sections by meaning or exact name |
+| `read_memory` | Exact text of a document or section, or its history |
+| `update_memory` | Change a section or document, or restore a revision |
+| `branch_memory` | List, compare, archive branches and correct their parent |
+
+## Problems
+
+| Symptom | Cause |
+| --- | --- |
+| Claude Code fails to connect with `Dynamic Client Registration rejected (HTTP 404)` or another authentication error | The key is missing, expired or revoked. The server has no OAuth login; check `key list` |
+| `permission_denied` | Wrong `project_id`, or the key has no (write) access to the project |
+| `revision_conflict` | Someone changed the document. Read it again, merge, then write |
+| `search_unavailable` | Qdrant cannot be reached. Reading and writing still work |

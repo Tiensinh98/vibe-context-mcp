@@ -1,0 +1,25 @@
+# Local databases for development. Not for production: the password is public.
+name: vibe-context-dev
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: vibe
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: vibe_context
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vibe", "-d", "vibe_context"]
+      interval: 2s
+      retries: 30
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.4
+    ports: ["127.0.0.1:${QDRANT_PORT:-6333}:6333"]
+    volumes: ["qdrant:/qdrant/storage"]
+
+volumes:
+  postgres:
+  qdrant:

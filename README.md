@@ -2,8 +2,7 @@
 
 Shared project memory for coding agents, stored per git branch and served over MCP.
 
-**Status:** storage (Phase 1) and search (Phase 2) work. The MCP server, API key checks and deployment are not
-built yet. Plan: `.project/plans/vibe-context-mcp.md`.
+**Status:** the server works locally (Phases 1 to 3). Import, export and deployment are not built yet. Plan: `.project/plans/vibe-context-mcp.md`.
 
 ## Development
 
@@ -22,19 +21,15 @@ Apply migrations to a database (settings are listed in `.env.example`):
 DATABASE_URL=postgresql+asyncpg://... uv run alembic upgrade head
 ```
 
-Run the worker that keeps the search index up to date (downloads the embedding model on first use):
-
-```bash
-uv run python -m app.worker
-```
+Run the server, create API keys and connect Claude Code: [docs/setup.md](docs/setup.md).
 
 ## Layout
 
 Each layer imports only the layers to its right; `make gates` enforces this.
 
-`api | worker` → `integrations` → `services` → `db` → `schemas` → `models` → `utils` → `core`
+`api | cli` → `worker` → `container` → `integrations` → `services` → `db` → `schemas` → `models` → `utils` → `core`
 
-`api` is added in Phase 3. `integrations` implements the ports in `app/services/ports.py`. Services use repositories through a
+`app/container.py` wires everything together. `integrations` implements the ports in `app/services/ports.py`. Services use repositories through a
 unit of work (`app/db/uow.py`), raise errors from `app/core/errors.py`, and know nothing about HTTP or MCP.
 
 How branches, sections and revisions work: [docs/memory-model.md](docs/memory-model.md). How search and
