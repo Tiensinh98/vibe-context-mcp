@@ -45,6 +45,12 @@ class ConflictError(AppError):
     code = "conflict"
 
 
+class SearchUnavailableError(AppError):
+    """The search index cannot be reached. Reading documents still works."""
+
+    code = "search_unavailable"
+
+
 class ProjectNotFoundError(NotFoundError):
     """The project is not registered."""
 

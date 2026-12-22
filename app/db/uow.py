@@ -17,9 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.repositories.documents import (
     DocumentRepository,
-    IndexJobRepository,
     RevisionRepository,
 )
+from app.db.repositories.index_jobs import IndexJobRepository
 from app.db.repositories.projects import BranchRepository, ProjectRepository
 
 

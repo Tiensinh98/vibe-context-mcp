@@ -5,6 +5,7 @@ Documents are plain `dict[str, str]` values here: section key to raw Markdown, i
 
 import re
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 
 from app.core.constants import HEADING_MAX_LENGTH
 from app.core.errors import InvalidInputError
@@ -13,6 +14,9 @@ INTRO_KEY = "(intro)"
 """Key of the text above the first `##` heading."""
 
 _HEADING = re.compile(r"^## +(?P<title>.+?)(?: +#+)?\s*$")
+_ANY_HEADING = re.compile(r"^#{1,6} +\S")
+_INNER_HEADING = re.compile(r"^#{3,6} +(?P<title>.+?)(?: +#+)?\s*$")
+_LIST_ITEM = re.compile(r"^(?:[-*+]|\d+[.)]) +\S")
 _FENCE = re.compile(r"^ {0,3}(?P<marker>`{3,}|~{3,})(?P<rest>.*)$")
 
 
@@ -110,6 +114,85 @@ def put_section(sections: Mapping[str, str], key: str, content: str) -> dict[str
         new_key if item == key else item: text if item == key else old
         for item, old in sections.items()
     }
+
+
+@dataclass(frozen=True, slots=True)
+class Chunk:
+    """A piece of a section, small enough to embed. `heading` is the nearest inner heading."""
+
+    heading: str | None
+    text: str
+
+
+def split_chunks(section: str, max_chars: int) -> list[Chunk]:
+    """Split a section at inner headings, then at paragraphs, list items and lines.
+
+    Args:
+        section: Raw Markdown of one section, including its `##` heading.
+        max_chars: Upper limit for the text of a chunk.
+
+    Returns:
+        Chunks in document order. Heading lines are not part of the text.
+    """
+    chunks: list[Chunk] = []
+    heading: str | None = None
+    current = ""
+
+    for block in _blocks(section):
+        title = _INNER_HEADING.match(block)
+
+        if title or _HEADING.match(block):
+            if current:
+                chunks.append(Chunk(heading, current))
+
+            heading, current = (title["title"] if title else None), ""
+            continue
+
+        for piece in _pieces(block, max_chars):
+            if current and len(current) + len(piece) + 1 > max_chars:
+                chunks.append(Chunk(heading, current))
+                current = ""
+
+            current = f"{current}\n{piece}" if current else piece
+
+    if current:
+        chunks.append(Chunk(heading, current))
+
+    return chunks
+
+
+def _blocks(section: str) -> list[str]:
+    """Split into headings, paragraphs and list items. A code fence stays in one block."""
+    blocks: list[list[str]] = [[]]
+    fence: str | None = None
+
+    for line in section.split("\n"):
+        is_heading = fence is None and line.startswith("#") and _ANY_HEADING.match(line) is not None
+        starts_item = fence is None and _LIST_ITEM.match(line) is not None
+
+        if is_heading or starts_item or (fence is None and not line.strip()):
+            blocks.append([])
+
+        blocks[-1].append(line)
+        fence = _next_fence(line, fence)
+
+        if is_heading:
+            blocks.append([])
+
+    return [text for lines in blocks if (text := "\n".join(lines).strip("\n")).strip()]
+
+
+def _pieces(block: str, max_chars: int) -> list[str]:
+    """Cut a block that is too long, at line ends or spaces if possible."""
+    pieces: list[str] = []
+
+    while len(block) > max_chars:
+        cut = max(block.rfind("\n", 1, max_chars), block.rfind(" ", max_chars // 2, max_chars))
+        cut = cut if cut > 0 else max_chars
+        pieces.append(block[:cut].rstrip())
+        block = block[cut:].lstrip()
+
+    return [piece for piece in [*pieces, block] if piece]
 
 
 def _next_fence(line: str, fence: str | None) -> str | None:

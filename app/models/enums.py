@@ -23,6 +23,11 @@ class Scope(StrEnum):
         """Whether the document is stored once, on the default branch."""
         return self in (Scope.PROJECT, Scope.ARCHIVE)
 
+    @property
+    def is_archive(self) -> bool:
+        """Whether the document holds superseded notes, which may be outdated."""
+        return self is Scope.ARCHIVE
+
 
 class DocType(StrEnum):
     """Known memory documents."""

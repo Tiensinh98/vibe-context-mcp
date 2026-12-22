@@ -1,4 +1,4 @@
-"""Queries on memory documents, their history and the search index queue."""
+"""Queries on memory documents and their history."""
 
 import uuid
 from collections import defaultdict
@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.repositories.base import SqlAlchemyRepository
-from app.models import DocType, Document, DocumentSection, IndexJob, Revision
+from app.models import Branch, DocType, Document, DocumentSection, Revision
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +19,17 @@ class StoredDocument:
 
     row: Document
     sections: tuple[DocumentSection, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SectionRef:
+    """Identifies a stored section and its version. A hidden one has no text."""
+
+    branch_id: uuid.UUID
+    doc_type: DocType
+    key: str
+    revision: int
+    hidden: bool
 
 
 class DocumentRepository(SqlAlchemyRepository[Document]):
@@ -66,6 +77,46 @@ class DocumentRepository(SqlAlchemyRepository[Document]):
             branch_id: StoredDocument(row=row, sections=tuple(sections[branch_id]))
             for branch_id, row in rows.items()
         }
+
+    async def get_with_sections(
+        self, document_id: uuid.UUID
+    ) -> tuple[StoredDocument, Branch] | None:
+        """Load one document with its sections and the branch that stores it."""
+        query = (
+            select(Document, Branch, DocumentSection)
+            .join(Branch, Branch.id == Document.branch_id)
+            .outerjoin(DocumentSection, DocumentSection.document_id == Document.id)
+            .where(Document.id == document_id)
+            .order_by(DocumentSection.position)
+        )
+        rows = (await self._session.execute(query)).all()
+
+        if not rows:
+            return None
+
+        document, branch, _ = rows[0]
+        sections = tuple(section for _, _, section in rows if section is not None)
+
+        return StoredDocument(row=document, sections=sections), branch
+
+    async def list_section_refs(self, branch_ids: Sequence[uuid.UUID]) -> Sequence[SectionRef]:
+        """List all sections that several branches store, without their text."""
+        query = (
+            select(
+                Document.branch_id,
+                Document.doc_type,
+                DocumentSection.key,
+                DocumentSection.revision,
+                DocumentSection.text.is_(None),
+            )
+            .join(DocumentSection, DocumentSection.document_id == Document.id)
+            .where(Document.branch_id.in_(branch_ids))
+        )
+
+        return [
+            SectionRef(branch_id, DocType(doc_type), key, revision, hidden)
+            for branch_id, doc_type, key, revision, hidden in await self._session.execute(query)
+        ]
 
     async def lock(self, branch_id: uuid.UUID, doc_type: DocType, *, author: str) -> Document:
         """Lock a document row for writing, creating it at revision 0 if needed.
@@ -165,26 +216,3 @@ class RevisionRepository(SqlAlchemyRepository[Revision]):
         )
 
         return (await self._session.scalars(query)).all()
-
-
-class IndexJobRepository(SqlAlchemyRepository[IndexJob]):
-    """Documents waiting to be indexed for search."""
-
-    def __init__(self, session: AsyncSession) -> None:
-        """Bind to the unit of work's session."""
-        super().__init__(session, IndexJob)
-
-    async def enqueue(self, document_id: uuid.UUID, revision: int) -> None:
-        """Queue a document, replacing an older job for it."""
-        values = {
-            "revision": revision,
-            "attempts": 0,
-            "available_at": func.now(),
-            "last_error": None,
-        }
-
-        await self._session.execute(
-            insert(IndexJob)
-            .values(document_id=document_id, **values)
-            .on_conflict_do_update(index_elements=[IndexJob.document_id], set_=values)
-        )
