@@ -15,8 +15,9 @@ For the first setup, follow the [quick start](../README.md#quick-start). This pa
 ## Projects and API keys
 
 ```bash
-uv run python -m app.cli project add mgl-be --default-branch dev
+uv run python -m app.cli project add mgl-gateway --default-branch dev
 uv run python -m app.cli key create --owner lan --projects mgl-be:rw,other:r --expires-days 90
+uv run python -m app.cli key create --owner lan --projects mgl-be:rw,mgl-fe:rw,mgl-rag:rw,mgl-atlassian-mcp:rw,mgl-gateway:rw --expires-days 90 # shoud be email
 uv run python -m app.cli key list
 uv run python -m app.cli key rotate <prefix>    # new key, same owner and projects
 uv run python -m app.cli key revoke <prefix>    # blocks the key immediately
