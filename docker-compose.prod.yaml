@@ -23,7 +23,11 @@ services:
       POSTGRES_DB: vibe_context
     # Only on the private address: Docker opens published ports past ufw and firewalld.
     ports: ["${BIND_ADDRESS:?set it to the private IP of the VM}:${POSTGRES_PORT:-5432}:5432"]
-    volumes: ["postgres:/var/lib/postgresql"]
+    volumes:
+      - type: bind
+        source: /mnt/data/postgres
+        target: /var/lib/postgresql
+        bind: { create_host_path: false }
     stop_grace_period: 1m
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "vibe", "-d", "vibe_context"]
@@ -40,7 +44,11 @@ services:
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?set it in .env}
       QDRANT__TELEMETRY_DISABLED: "true"
     ports: ["${BIND_ADDRESS:?set it to the private IP of the VM}:${QDRANT_PORT:-6333}:6333"]
-    volumes: ["qdrant:/qdrant/storage"]
+    volumes:
+      - type: bind
+        source: /mnt/data/qdrant
+        target: /qdrant/storage
+        bind: { create_host_path: false }
     stop_grace_period: 1m
     healthcheck:
       # The image has no curl.
@@ -49,7 +57,3 @@ services:
       timeout: 5s
       retries: 6
       start_period: 30s
-
-volumes:
-  postgres:
-  qdrant:
